@@ -3,7 +3,7 @@ package collector
 import (
 	"testing"
 
-	"github.com/docker/docker/api/types"
+	"github.com/moby/moby/api/types/container"
 )
 
 func TestBuildContainerLabels(t *testing.T) {
@@ -34,7 +34,7 @@ func TestBuildContainerLabels(t *testing.T) {
 
 func TestSelectedLabelKeys(t *testing.T) {
 	c := &DockerCollector{containerLabelKeys: []string{"app", "team"}}
-	container := types.Container{
+	ctr := container.Summary{
 		Labels: map[string]string{
 			// "team" duplicates a global key; whitespace and empty entries are
 			// trimmed/dropped.
@@ -42,7 +42,7 @@ func TestSelectedLabelKeys(t *testing.T) {
 		},
 	}
 
-	got := c.selectedLabelKeys(container)
+	got := c.selectedLabelKeys(ctr)
 	want := []string{"app", "team", "project", "role"}
 
 	if len(got) != len(want) {
