@@ -30,35 +30,35 @@ checksum:
 
 dockers:
   - image_templates:
-      - "ghcr.io/davidborzek/docker-exporter:{{ .Version }}-amd64"
+      - "ghcr.io/{{ tolower (envOrDefault \"GITHUB_REPOSITORY_OWNER\" \"davidborzek\") }}/docker-exporter:{{ .Version }}-amd64"
     dockerfile: Dockerfile.goreleaser
     use: buildx
     goarch: amd64
     build_flag_templates:
       - "--platform=linux/amd64"
-      - "--label=org.opencontainers.image.source=https://github.com/davidborzek/docker-exporter"
+      - "--label=org.opencontainers.image.source=https://github.com/{{ envOrDefault \"GITHUB_REPOSITORY\" \"davidborzek/docker-exporter\" }}"
       - "--label=org.opencontainers.image.version={{ .Version }}"
       - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
   - image_templates:
-      - "ghcr.io/davidborzek/docker-exporter:{{ .Version }}-arm64"
+      - "ghcr.io/{{ tolower (envOrDefault \"GITHUB_REPOSITORY_OWNER\" \"davidborzek\") }}/docker-exporter:{{ .Version }}-arm64"
     dockerfile: Dockerfile.goreleaser
     use: buildx
     goarch: arm64
     build_flag_templates:
       - "--platform=linux/arm64"
-      - "--label=org.opencontainers.image.source=https://github.com/davidborzek/docker-exporter"
+      - "--label=org.opencontainers.image.source=https://github.com/{{ envOrDefault \"GITHUB_REPOSITORY\" \"davidborzek/docker-exporter\" }}"
       - "--label=org.opencontainers.image.version={{ .Version }}"
       - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
 
 docker_manifests:
-  - name_template: "ghcr.io/davidborzek/docker-exporter:{{ .Version }}"
+  - name_template: "ghcr.io/{{ tolower (envOrDefault \"GITHUB_REPOSITORY_OWNER\" \"davidborzek\") }}/docker-exporter:{{ .Version }}"
     image_templates:
-      - "ghcr.io/davidborzek/docker-exporter:{{ .Version }}-amd64"
-      - "ghcr.io/davidborzek/docker-exporter:{{ .Version }}-arm64"
-  - name_template: "ghcr.io/davidborzek/docker-exporter:latest"
+      - "ghcr.io/{{ tolower (envOrDefault \"GITHUB_REPOSITORY_OWNER\" \"davidborzek\") }}/docker-exporter:{{ .Version }}-amd64"
+      - "ghcr.io/{{ tolower (envOrDefault \"GITHUB_REPOSITORY_OWNER\" \"davidborzek\") }}/docker-exporter:{{ .Version }}-arm64"
+  - name_template: "ghcr.io/{{ tolower (envOrDefault \"GITHUB_REPOSITORY_OWNER\" \"davidborzek\") }}/docker-exporter:latest"
     image_templates:
-      - "ghcr.io/davidborzek/docker-exporter:{{ .Version }}-amd64"
-      - "ghcr.io/davidborzek/docker-exporter:{{ .Version }}-arm64"
+      - "ghcr.io/{{ tolower (envOrDefault \"GITHUB_REPOSITORY_OWNER\" \"davidborzek\") }}/docker-exporter:{{ .Version }}-amd64"
+      - "ghcr.io/{{ tolower (envOrDefault \"GITHUB_REPOSITORY_OWNER\" \"davidborzek\") }}/docker-exporter:{{ .Version }}-arm64"
 
 # release-please already creates the GitHub release; goreleaser only attaches
 # the built artifacts to it. The changelog is owned by release-please.
