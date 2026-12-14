@@ -10,9 +10,8 @@ import (
 
 	"github.com/davidborzek/docker-exporter/internal/collector"
 	"github.com/davidborzek/docker-exporter/internal/mock"
-	"github.com/docker/docker/api/types"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"go.uber.org/mock/gomock"
 )
@@ -26,7 +25,7 @@ func TestCollectMetrics(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(mockDockerApi))
 	defer srv.Close()
 
-	cli, err := client.NewClientWithOpts(
+	cli, err := client.New(
 		client.WithHost(srv.URL),
 		client.WithHTTPClient(&http.Client{}),
 	)
@@ -170,7 +169,7 @@ func TestCollectDeprecatedMetrics(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(mockDockerApi))
 	defer srv.Close()
 
-	cli, err := client.NewClientWithOpts(
+	cli, err := client.New(
 		client.WithHost(srv.URL),
 		client.WithHTTPClient(&http.Client{}),
 	)
@@ -233,7 +232,7 @@ func TestCollectMetricsShouldCollectErrorWhenContainerListFails(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(mockErrorDockerApi))
 	defer srv.Close()
 
-	cli, err := client.NewClientWithOpts(
+	cli, err := client.New(
 		client.WithHost(srv.URL),
 		client.WithHTTPClient(&http.Client{}),
 	)
@@ -279,7 +278,7 @@ func TestCollectMetricsShouldCollectErrorWhenContainerInspectFails(t *testing.T)
 	srv := httptest.NewServer(http.HandlerFunc(mockContainerInspectErrorDockerApi))
 	defer srv.Close()
 
-	cli, err := client.NewClientWithOpts(
+	cli, err := client.New(
 		client.WithHost(srv.URL),
 		client.WithHTTPClient(&http.Client{}),
 	)
@@ -325,7 +324,7 @@ func TestCollectMetricsShouldCollectErrorWhenContainerStatsFails(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(mockContainerStatsErrorDockerApi))
 	defer srv.Close()
 
-	cli, err := client.NewClientWithOpts(
+	cli, err := client.New(
 		client.WithHost(srv.URL),
 		client.WithHTTPClient(&http.Client{}),
 	)
@@ -390,17 +389,15 @@ func TestCollectMetricsShouldCollectErrorWhenContainerStatsFails(t *testing.T) {
 	}
 }
 
-func buildInspectResponse() types.ContainerJSON {
-	return types.ContainerJSON{
-		ContainerJSONBase: &types.ContainerJSONBase{
-			RestartCount: 3,
-			State: &types.ContainerState{
-				StartedAt: "2023-09-17T12:00:00.00Z",
-				ExitCode:  137,
-				Health:    &types.Health{Status: "healthy"},
-			},
-			Image: "sha256:d3751d33f9cd5049c4af2b462735457e4d3baf130bcbb87f389e349fbaeb20b9",
+func buildInspectResponse() container.InspectResponse {
+	return container.InspectResponse{
+		RestartCount: 3,
+		State: &container.State{
+			StartedAt: "2023-09-17T12:00:00.00Z",
+			ExitCode:  137,
+			Health:    &container.Health{Status: "healthy"},
 		},
+		Image: "sha256:d3751d33f9cd5049c4af2b462735457e4d3baf130bcbb87f389e349fbaeb20b9",
 		Config: &container.Config{
 			Image: "myImage",
 		},
@@ -408,8 +405,8 @@ func buildInspectResponse() types.ContainerJSON {
 
 }
 
-func buildContainerListResponse() []types.Container {
-	return []types.Container{
+func buildContainerListResponse() []container.Summary {
+	return []container.Summary{
 		{
 			ID:    "testID",
 			Names: []string{"/testName"},
@@ -432,44 +429,42 @@ func buildContainerListResponse() []types.Container {
 
 func buildStatsResponse() container.StatsResponse {
 	return container.StatsResponse{
-		Stats: container.Stats{
-			BlkioStats: container.BlkioStats{
-				IoServiceBytesRecursive: []container.BlkioStatEntry{
-					{
-						Op:    "read",
-						Value: 9999,
-					},
-					{
-						Op:    "write",
-						Value: 7777,
-					},
+		BlkioStats: container.BlkioStats{
+			IoServiceBytesRecursive: []container.BlkioStatEntry{
+				{
+					Op:    "read",
+					Value: 9999,
+				},
+				{
+					Op:    "write",
+					Value: 7777,
 				},
 			},
-			MemoryStats: container.MemoryStats{
-				Usage:    9999,
-				MaxUsage: 99999,
-				Limit:    8000000000,
-				Stats: map[string]uint64{
-					"total_inactive_file": 121212,
-				},
+		},
+		MemoryStats: container.MemoryStats{
+			Usage:    9999,
+			MaxUsage: 99999,
+			Limit:    8000000000,
+			Stats: map[string]uint64{
+				"total_inactive_file": 121212,
 			},
-			CPUStats: container.CPUStats{
-				CPUUsage: container.CPUUsage{
-					TotalUsage: 8888,
-				},
-				SystemUsage: 202,
-				OnlineCPUs:  4,
+		},
+		CPUStats: container.CPUStats{
+			CPUUsage: container.CPUUsage{
+				TotalUsage: 8888,
 			},
-			PreCPUStats: container.CPUStats{
-				CPUUsage: container.CPUUsage{
-					TotalUsage: 1111,
-				},
-				SystemUsage: 1223,
-				OnlineCPUs:  4,
+			SystemUsage: 202,
+			OnlineCPUs:  4,
+		},
+		PreCPUStats: container.CPUStats{
+			CPUUsage: container.CPUUsage{
+				TotalUsage: 1111,
 			},
-			PidsStats: container.PidsStats{
-				Current: 12,
-			},
+			SystemUsage: 1223,
+			OnlineCPUs:  4,
+		},
+		PidsStats: container.PidsStats{
+			Current: 12,
 		},
 		Networks: map[string]container.NetworkStats{
 			"eth0": {
@@ -548,7 +543,7 @@ func TestCollectContainerLabels(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(mockDockerApi))
 	defer srv.Close()
 
-	cli, err := client.NewClientWithOpts(
+	cli, err := client.New(
 		client.WithHost(srv.URL),
 		client.WithHTTPClient(&http.Client{}),
 	)
@@ -592,7 +587,7 @@ func TestCollectContainerLabelsFromContainerLabel(t *testing.T) {
 
 	// A container opts specific labels in via the docker-exporter/exposed-labels
 	// label; no global keys are configured.
-	list := []types.Container{
+	list := []container.Summary{
 		{
 			ID:    "testID",
 			Names: []string{"/testName"},
@@ -617,7 +612,7 @@ func TestCollectContainerLabelsFromContainerLabel(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	cli, err := client.NewClientWithOpts(
+	cli, err := client.New(
 		client.WithHost(srv.URL),
 		client.WithHTTPClient(&http.Client{}),
 	)
@@ -649,5 +644,55 @@ func TestCollectContainerLabelsFromContainerLabel(t *testing.T) {
 
 	if err := testutil.CollectAndCompare(dc, strings.NewReader(expected), "docker_container_labels"); err != nil {
 		t.Errorf("unexpected collecting result:\n%s", err)
+	}
+}
+
+// Two failing containers in one scrape used to emit the constant scrape error
+// metric twice, which made the whole scrape fail with a duplicate series error.
+func TestCollectScrapeErrorsAccumulate(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	list := []container.Summary{
+		{ID: "broken1", Names: []string{"/broken1"}, State: "running"},
+		{ID: "broken2", Names: []string{"/broken2"}, State: "running"},
+		{ID: "gone", Names: []string{"/gone"}, State: "running"},
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.Contains(r.URL.Path, "broken"):
+			w.WriteHeader(http.StatusInternalServerError)
+		case strings.Contains(r.URL.Path, "gone"):
+			// Removed between list and inspect: must not count as error
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"No such container: gone"}`))
+		default:
+			mockJsonResponse(w, r, list)
+		}
+	}))
+	defer srv.Close()
+
+	cli, err := client.New(client.WithHost(srv.URL), client.WithHTTPClient(&http.Client{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mockClock := mock.NewMockClock(ctrl)
+	mockClock.EXPECT().Now().Return(time.Now()).AnyTimes()
+	mockClock.EXPECT().Since(gomock.Any()).Return(time.Second).AnyTimes()
+
+	dc := collector.NewWithClient(cli, mockClock, ignoreLabel, nil)
+
+	for _, want := range []string{"2", "4"} {
+		expected := `
+	# HELP docker_exporter_scrape_errors_total Total number of scrape errors
+	# TYPE docker_exporter_scrape_errors_total counter
+	docker_exporter_scrape_errors_total ` + want + `
+	`
+		if err := testutil.CollectAndCompare(dc, strings.NewReader(expected), "docker_exporter_scrape_errors_total"); err != nil {
+			t.Errorf("unexpected collecting result:\n%s", err)
+		}
 	}
 }

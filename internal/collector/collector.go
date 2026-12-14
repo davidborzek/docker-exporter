@@ -6,25 +6,32 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/containerd/errdefs"
 	"github.com/davidborzek/docker-exporter/internal/clock"
-	"github.com/docker/docker/api/types"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/client"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 	"github.com/prometheus/client_golang/prometheus"
 	log "github.com/sirupsen/logrus"
 )
+
+// DefaultTimeout bounds a whole scrape, so a hanging Docker API cannot block
+// scrapes (and leak goroutines) forever.
+const DefaultTimeout = 10 * time.Second
 
 type DockerCollector struct {
 	ignoreLabel        string
 	client             *client.Client
 	clock              clock.Clock
 	containerLabelKeys []string
+	timeout            time.Duration
+	scrapeErrors       atomic.Uint64
 }
 
 func NewDockerCollector(clk clock.Clock, ignoreLabel string, containerLabels []string) (*DockerCollector, error) {
-	client, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+	client, err := client.New(client.FromEnv)
 	if err != nil {
 		return nil, err
 	}
@@ -45,19 +52,34 @@ func NewWithClient(client *client.Client, clk clock.Clock, ignoreLabel string, c
 		clock:              clk,
 		ignoreLabel:        ignoreLabel,
 		containerLabelKeys: keys,
+		timeout:            DefaultTimeout,
 	}
 }
+
+// SetTimeout sets the deadline for one scrape. Values <= 0 keep the default.
+func (c *DockerCollector) SetTimeout(timeout time.Duration) {
+	if timeout > 0 {
+		c.timeout = timeout
+	}
+}
+
+// Package constants, usable where a parameter named "container" shadows the package.
+const (
+	noHealthcheck = container.NoHealthcheck
+	stateRunning  = container.StateRunning
+)
 
 func (c *DockerCollector) Describe(_ chan<- *prometheus.Desc) {}
 
 func (c *DockerCollector) Collect(ch chan<- prometheus.Metric) {
 	now := c.clock.Now()
 
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
+	defer cancel()
 
 	containers, err := c.client.ContainerList(
 		ctx,
-		container.ListOptions{
+		client.ContainerListOptions{
 			All: true,
 		},
 	)
@@ -65,18 +87,20 @@ func (c *DockerCollector) Collect(ch chan<- prometheus.Metric) {
 	if err != nil {
 		log.WithError(err).
 			Error("failed to fetch container list")
-		c.collectScrapeError(ch)
+		c.scrapeErrors.Add(1)
 
 	} else {
 		var wg sync.WaitGroup
 
-		for _, container := range containers {
+		for _, container := range containers.Items {
 			wg.Add(1)
 			go c.collectContainerMetrics(ctx, container, ch, &wg)
 		}
 
 		wg.Wait()
 	}
+
+	c.collectScrapeErrors(ch)
 
 	scrapeSeconds := c.clock.Since(now).Seconds()
 	ch <- prometheus.MustNewConstMetric(scrapeDurationSeconds,
@@ -91,7 +115,7 @@ func (c *DockerCollector) Collect(ch chan<- prometheus.Metric) {
 	)
 }
 
-func (c *DockerCollector) collectContainerMetrics(ctx context.Context, container types.Container, ch chan<- prometheus.Metric, wg *sync.WaitGroup) {
+func (c *DockerCollector) collectContainerMetrics(ctx context.Context, container container.Summary, ch chan<- prometheus.Metric, wg *sync.WaitGroup) {
 	defer wg.Done()
 
 	if c.isContainerIgnored(container) {
@@ -99,11 +123,21 @@ func (c *DockerCollector) collectContainerMetrics(ctx context.Context, container
 	}
 
 	name := containerName(container)
-	inspect, err := c.client.ContainerInspect(ctx, container.ID)
+	result, err := c.client.ContainerInspect(ctx, container.ID, client.ContainerInspectOptions{})
 	if err != nil {
+		// Removed between list and inspect: not an error.
+		if errdefs.IsNotFound(err) {
+			return
+		}
 		log.WithError(err).WithField("id", container.ID).
 			Error("error inspecting container")
-		c.collectScrapeError(ch)
+		c.scrapeErrors.Add(1)
+		return
+	}
+	inspect := result.Container
+	if inspect.State == nil || inspect.Config == nil {
+		log.WithField("id", container.ID).Error("incomplete inspect response")
+		c.scrapeErrors.Add(1)
 		return
 	}
 
@@ -118,7 +152,7 @@ func (c *DockerCollector) collectContainerMetrics(ctx context.Context, container
 	c.collectContainerLabels(ch, name, container)
 
 	ch <- prometheus.MustNewConstMetric(
-		containerStateMetric, prometheus.GaugeValue, 1, name, container.State,
+		containerStateMetric, prometheus.GaugeValue, 1, name, string(container.State),
 	)
 
 	// Lifecycle/status (from inspect, available for every state — emitted before
@@ -131,15 +165,15 @@ func (c *DockerCollector) collectContainerMetrics(ctx context.Context, container
 		containerRestartsTotal, prometheus.CounterValue, float64(inspect.RestartCount), name,
 	)
 
-	health := types.NoHealthcheck
+	health := noHealthcheck
 	if inspect.State.Health != nil {
 		health = inspect.State.Health.Status
 	}
 	ch <- prometheus.MustNewConstMetric(
-		containerHealth, prometheus.GaugeValue, 1, name, health,
+		containerHealth, prometheus.GaugeValue, 1, name, string(health),
 	)
 
-	if container.State != "running" {
+	if container.State != stateRunning {
 		return
 	}
 
@@ -159,9 +193,12 @@ func (c *DockerCollector) collectContainerMetrics(ctx context.Context, container
 
 	stats, err := c.containerStats(ctx, container.ID)
 	if err != nil {
+		if errdefs.IsNotFound(err) {
+			return
+		}
 		log.WithError(err).WithField("id", container.ID).
 			Error("error getting stats for container")
-		c.collectScrapeError(ch)
+		c.scrapeErrors.Add(1)
 		return
 	}
 
@@ -317,7 +354,7 @@ func (c *DockerCollector) pidsMetrics(ch chan<- prometheus.Metric, name string, 
 
 // containerStats gets the stats of a single containers.
 func (c *DockerCollector) containerStats(ctx context.Context, containerID string) (*container.StatsResponse, error) {
-	r, err := c.client.ContainerStats(ctx, containerID, false)
+	r, err := c.client.ContainerStats(ctx, containerID, client.ContainerStatsOptions{Stream: false})
 	if err != nil {
 		return nil, err
 	}
@@ -334,7 +371,7 @@ func (c *DockerCollector) containerStats(ctx context.Context, containerID string
 	return &stats, err
 }
 
-func (c *DockerCollector) calculateUptime(container types.ContainerJSON) float64 {
+func (c *DockerCollector) calculateUptime(container container.InspectResponse) float64 {
 	startTime, err := c.clock.Parse(time.RFC3339Nano, container.State.StartedAt)
 	if err != nil {
 		return 0
@@ -343,7 +380,7 @@ func (c *DockerCollector) calculateUptime(container types.ContainerJSON) float64
 	return c.clock.Since(startTime).Seconds()
 }
 
-func (c *DockerCollector) isContainerIgnored(container types.Container) bool {
+func (c *DockerCollector) isContainerIgnored(container container.Summary) bool {
 	ignore, ok := container.Labels[c.ignoreLabel]
 	if !ok {
 		return false
@@ -357,10 +394,14 @@ func (c *DockerCollector) isContainerIgnored(container types.Container) bool {
 	return b
 }
 
-func (c *DockerCollector) collectScrapeError(ch chan<- prometheus.Metric) {
-	ch <- prometheus.MustNewConstMetric(scrapeErrorsTotal, prometheus.CounterValue, 1)
+// collectScrapeErrors emits the cumulative number of scrape errors exactly once
+// per scrape. (Emitting a constant 1 per error produced duplicate series and
+// made the whole scrape fail as soon as two errors happened in one scrape.)
+func (c *DockerCollector) collectScrapeErrors(ch chan<- prometheus.Metric) {
+	errors := float64(c.scrapeErrors.Load())
+	ch <- prometheus.MustNewConstMetric(scrapeErrorsTotal, prometheus.CounterValue, errors)
 	// Deprecated.
-	ch <- prometheus.MustNewConstMetric(scrapeErrors, prometheus.CounterValue, 1)
+	ch <- prometheus.MustNewConstMetric(scrapeErrors, prometheus.CounterValue, errors)
 }
 
 func calculateMemUsageUnixNoCache(mem container.MemoryStats) float64 {
@@ -375,7 +416,7 @@ func calculateMemUsageUnixNoCache(mem container.MemoryStats) float64 {
 
 // containerName returns the first name of a container
 // without the leading slash.
-func containerName(c types.Container) string {
+func containerName(c container.Summary) string {
 	if len(c.Names) == 0 {
 		return ""
 	}

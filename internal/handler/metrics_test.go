@@ -71,3 +71,18 @@ func TestMetricsHandlerReturnsOKForValidToken(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, rr.Code)
 }
+
+func TestMetricsAuthRejectsWrongScheme(t *testing.T) {
+	h := handler.New("secret")
+	for _, header := range []string{"secret", "Basic secret", "Bearer secre", "Bearer Bearer secret", ""} {
+		req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+		if header != "" {
+			req.Header.Set("Authorization", header)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("Authorization %q: got %d, want 401", header, rec.Code)
+		}
+	}
+}

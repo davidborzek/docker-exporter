@@ -2,11 +2,15 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/davidborzek/docker-exporter/internal/clock"
 	"github.com/davidborzek/docker-exporter/internal/collector"
@@ -52,6 +56,12 @@ var (
 			Usage:   "Docker label to expose as a `docker_container_labels` metric. Repeatable, or comma-separated via the environment variable.",
 			Sources: cli.EnvVars("DOCKER_EXPORTER_CONTAINER_LABELS"),
 		},
+		&cli.DurationFlag{
+			Name:    "scrape-timeout",
+			Usage:   "Maximum duration of one scrape of the Docker API",
+			Value:   collector.DefaultTimeout,
+			Sources: cli.EnvVars("DOCKER_EXPORTER_SCRAPE_TIMEOUT"),
+		},
 	}
 )
 
@@ -75,7 +85,7 @@ func parseLogLevel(level string) log.Level {
 	return log.InfoLevel
 }
 
-func start(_ context.Context, cmd *cli.Command) error {
+func start(ctx context.Context, cmd *cli.Command) error {
 	log.SetFormatter(&log.TextFormatter{
 		FullTimestamp: true,
 	})
@@ -98,6 +108,8 @@ func start(_ context.Context, cmd *cli.Command) error {
 			Fatal("failed to create docker collector")
 	}
 
+	dc.SetTimeout(cmd.Duration("scrape-timeout"))
+
 	prometheus.MustRegister(dc)
 
 	h := handler.New(token)
@@ -107,7 +119,37 @@ func start(_ context.Context, cmd *cli.Command) error {
 	log.WithField("addr", addr).
 		Infof("starting the http server")
 
-	return http.ListenAndServe(addr, h)
+	// Timeouts protect against slow clients holding connections open (slowloris).
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      cmd.Duration("scrape-timeout") + 20*time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- server.ListenAndServe()
+	}()
+
+	select {
+	case err := <-errCh:
+		return err
+	case <-ctx.Done():
+	}
+
+	log.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }
 
 func Main(version string, args []string) {
@@ -120,6 +162,7 @@ func Main(version string, args []string) {
 	}
 
 	if err := cmd.Run(context.Background(), args); err != nil {
-		fmt.Println(err.Error())
+		fmt.Fprintln(os.Stderr, err.Error())
+		os.Exit(1)
 	}
 }

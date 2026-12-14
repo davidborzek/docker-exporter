@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/docker/docker/api/types"
+	"github.com/moby/moby/api/types/container"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -57,7 +57,7 @@ func buildContainerLabels(keys []string) []containerLabel {
 // selectedLabelKeys returns the deduplicated Docker label keys to expose for a
 // container: the globally configured keys plus any listed in the container's
 // exposedLabelsLabel value.
-func (c *DockerCollector) selectedLabelKeys(container types.Container) []string {
+func (c *DockerCollector) selectedLabelKeys(container container.Summary) []string {
 	seen := make(map[string]struct{})
 	keys := make([]string, 0, len(c.containerLabelKeys))
 
@@ -89,7 +89,7 @@ func (c *DockerCollector) selectedLabelKeys(container types.Container) []string 
 // container, exposing only the selected labels the container actually sets
 // (following the kube_pod_labels convention). It is a no-op when nothing is
 // selected or present, so every series carries a consistent, meaningful set.
-func (c *DockerCollector) collectContainerLabels(ch chan<- prometheus.Metric, name string, container types.Container) {
+func (c *DockerCollector) collectContainerLabels(ch chan<- prometheus.Metric, name string, container container.Summary) {
 	present := make([]string, 0)
 	for _, key := range c.selectedLabelKeys(container) {
 		if _, ok := container.Labels[key]; ok {
