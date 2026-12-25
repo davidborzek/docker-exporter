@@ -8,6 +8,28 @@ From this release onward, entries are maintained automatically by
 [release-please](https://github.com/googleapis/release-please) from the
 Conventional Commit history.
 
+## [0.8.0](https://github.com/davidborzek/docker-exporter/compare/v0.7.0...v0.8.0) (2026-12-25)
+
+
+### Features
+
+* **dashboard:** add instance variable to split multiple exporters ([#205](https://github.com/davidborzek/docker-exporter/issues/205)) ([e7e2dba](https://github.com/davidborzek/docker-exporter/commit/e7e2dba5d650aabfd157c5e3903f7ce392a5a2de))
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/prometheus/client_golang to v1.25.0 ([#201](https://github.com/davidborzek/docker-exporter/issues/201)) ([b1ae209](https://github.com/davidborzek/docker-exporter/commit/b1ae2092da7f4da4a5343ed737ccd86c258c31cb))
+* **deps:** update module github.com/urfave/cli/v3 to v3.12.0 ([#196](https://github.com/davidborzek/docker-exporter/issues/196)) ([fe46e0a](https://github.com/davidborzek/docker-exporter/commit/fe46e0a89668a7a56cf2582de4f66fa6c7e1b2c2))
+* **deps:** update module github.com/urfave/cli/v3 to v3.13.0 ([#198](https://github.com/davidborzek/docker-exporter/issues/198)) ([27fedf6](https://github.com/davidborzek/docker-exporter/commit/27fedf6b0174a891a6116dca608c6ecbeb59fdca))
+* **deps:** update module github.com/urfave/cli/v3 to v3.14.0 ([#200](https://github.com/davidborzek/docker-exporter/issues/200)) ([1efd7ba](https://github.com/davidborzek/docker-exporter/commit/1efd7ba009fb087df27400969e2fa5ae17243ee2))
+* **deps:** update module github.com/urfave/cli/v3 to v3.15.0 ([#209](https://github.com/davidborzek/docker-exporter/issues/209)) ([2577272](https://github.com/davidborzek/docker-exporter/commit/2577272fbb5cd376497f313f8cc8dcb639842f60))
+* **deps:** update module github.com/urfave/cli/v3 to v3.15.2 ([#210](https://github.com/davidborzek/docker-exporter/issues/210)) ([ff53798](https://github.com/davidborzek/docker-exporter/commit/ff5379803b1d2e842eef6b6df1e994373f57d271))
+* **deps:** update module github.com/urfave/cli/v3 to v3.16.0 ([#212](https://github.com/davidborzek/docker-exporter/issues/212)) ([cc7c5a2](https://github.com/davidborzek/docker-exporter/commit/cc7c5a23e1dda0ac425002b3ee0bae9384674957))
+* **deps:** update module github.com/urfave/cli/v3 to v3.16.1 ([#214](https://github.com/davidborzek/docker-exporter/issues/214)) ([ca01b92](https://github.com/davidborzek/docker-exporter/commit/ca01b92451eb2e52f3c9061c41bb21bc498f5ae4))
+* **deps:** update module github.com/urfave/cli/v3 to v3.16.2 ([#215](https://github.com/davidborzek/docker-exporter/issues/215)) ([4e38050](https://github.com/davidborzek/docker-exporter/commit/4e3805072721b836b3d4bf5ba743dbd3a18985a9))
+* **deps:** update module github.com/urfave/cli/v3 to v3.16.3 ([#216](https://github.com/davidborzek/docker-exporter/issues/216)) ([a2af585](https://github.com/davidborzek/docker-exporter/commit/a2af585e829ee23a7f0a6318b79f231809d3b40b))
+* migrate to moby/moby client, fix scrape error metric and harden HTTP server ([#211](https://github.com/davidborzek/docker-exporter/issues/211)) ([92349f8](https://github.com/davidborzek/docker-exporter/commit/92349f8e6f947b2fc614a5db801ae03a80c992a3))
+
 ## [0.7.0](https://github.com/davidborzek/docker-exporter/compare/v0.6.0...v0.7.0) (2026-08-28)
 
 
