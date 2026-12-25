@@ -492,6 +492,11 @@ func mockJsonResponse(w http.ResponseWriter, r *http.Request, body any) {
 
 func mockDockerApi(w http.ResponseWriter, r *http.Request) {
 	if strings.Contains(r.URL.Path, "stats") {
+		// A one-shot sample has no PreCPUStats, breaking the CPU percentage.
+		if r.URL.Query().Get("one-shot") == "true" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		mockJsonResponse(w, r, buildStatsResponse())
 		return
 	}

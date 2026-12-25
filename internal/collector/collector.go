@@ -354,7 +354,8 @@ func (c *DockerCollector) pidsMetrics(ch chan<- prometheus.Metric, name string, 
 
 // containerStats gets the stats of a single containers.
 func (c *DockerCollector) containerStats(ctx context.Context, containerID string) (*container.StatsResponse, error) {
-	r, err := c.client.ContainerStats(ctx, containerID, client.ContainerStatsOptions{Stream: false})
+	// The previous sample populates PreCPUStats, needed for the deprecated CPU percentage.
+	r, err := c.client.ContainerStats(ctx, containerID, client.ContainerStatsOptions{Stream: false, IncludePreviousSample: true})
 	if err != nil {
 		return nil, err
 	}
