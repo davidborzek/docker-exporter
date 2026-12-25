@@ -1,11 +1,10 @@
 package handler
 
 import (
+	"crypto/subtle"
 	"errors"
 	"net/http"
 	"strings"
-
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 // authenticate authenticates a request when a token is configured.
@@ -14,11 +13,9 @@ func (s *handler) authenticate(r *http.Request) error {
 		return nil
 	}
 
-	token := strings.ReplaceAll(
-		r.Header.Get("Authorization"),
-		"Bearer ", "")
-
-	if token != s.expectedToken {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	// Constant-time comparison: a plain != leaks the token through timing.
+	if !ok || subtle.ConstantTimeCompare([]byte(token), []byte(s.expectedToken)) != 1 {
 		return errors.New("authentication failed")
 	}
 
@@ -33,6 +30,6 @@ func (s *handler) handleMetrics() func(http.ResponseWriter, *http.Request) {
 			return
 		}
 
-		promhttp.Handler().ServeHTTP(w, r)
+		s.metrics.ServeHTTP(w, r)
 	}
 }

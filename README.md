@@ -63,6 +63,7 @@ scrape_configs:
 | `--log-level`    | Log level for the exporter.                                                                          | `info`                   | `DOCKER_EXPORTER_LOG_LEVEL`    |
 | `--ignore-label` | Set the label name for ignoring docker containers. (See [Ignoring Containers](#ignoring-containers)) | `docker-exporter.ignore` | `DOCKER_EXPORTER_IGNORE_LABEL` |
 | `--container-label` | Docker label to expose as a `docker_container_labels` metric. Repeatable. (See [Exposing Container Labels](#exposing-container-labels)) | | `DOCKER_EXPORTER_CONTAINER_LABELS` |
+| `--scrape-timeout` | Maximum duration of one scrape of the Docker API. | `10s` | `DOCKER_EXPORTER_SCRAPE_TIMEOUT` |
 
 ### Exported Metrics
 
