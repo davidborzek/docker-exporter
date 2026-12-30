@@ -8,6 +8,14 @@ From this release onward, entries are maintained automatically by
 [release-please](https://github.com/googleapis/release-please) from the
 Conventional Commit history.
 
+## [0.8.1](https://github.com/davidborzek/docker-exporter/compare/v0.8.0...v0.8.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **collector:** keep container label names unique when the conflict suffix itself collides ([#219](https://github.com/davidborzek/docker-exporter/issues/219)) ([d94e27e](https://github.com/davidborzek/docker-exporter/commit/d94e27ebd02dcdb4a0b2e5f7ce8a4a5a04ee2ec0))
+* **deps:** update module github.com/urfave/cli/v3 to v3.17.1 ([#217](https://github.com/davidborzek/docker-exporter/issues/217)) ([116664a](https://github.com/davidborzek/docker-exporter/commit/116664ab14badd1993432ec362cec1fc8429c8f0))
+
 ## [0.8.0](https://github.com/davidborzek/docker-exporter/compare/v0.7.0...v0.8.0) (2026-12-25)
 
 
