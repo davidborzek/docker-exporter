@@ -54,3 +54,22 @@ func TestSelectedLabelKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildContainerLabelsConflictSuffixCollision(t *testing.T) {
+	// The "_conflict2" suffix generated for "a_b" must not collide with the
+	// sanitized name of a literal "a_b_conflict2" key (in either order):
+	// duplicate Prometheus label names make MustNewConstMetric panic.
+	for _, keys := range [][]string{
+		{"a.b", "a_b", "a_b_conflict2"},
+		{"a_b_conflict2", "a.b", "a_b"},
+	} {
+		labels := buildContainerLabels(keys)
+		seen := make(map[string]string, len(labels))
+		for _, l := range labels {
+			if prev, dup := seen[l.promName]; dup {
+				t.Errorf("keys %v: promName %q used for both %q and %q", keys, l.promName, prev, l.dockerKey)
+			}
+			seen[l.promName] = l.dockerKey
+		}
+	}
+}

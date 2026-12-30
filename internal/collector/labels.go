@@ -34,19 +34,24 @@ func sanitizeLabelName(key string) string {
 
 // buildContainerLabels resolves Docker label keys to unique Prometheus label
 // names, preserving order. Keys whose sanitized names collide get a
-// "_conflictN" suffix so the resulting names stay unique.
+// "_conflictN" suffix so the resulting names stay unique. The suffix itself
+// can collide with another key's sanitized name (e.g. "a_b" -> "..._conflict2"
+// vs. a literal "a_b_conflict2" key), so candidates are checked against every
+// name already handed out, not just against sanitized base names.
 func buildContainerLabels(keys []string) []containerLabel {
 	labels := make([]containerLabel, 0, len(keys))
-	seen := make(map[string]int, len(keys))
+	used := make(map[string]struct{}, len(keys))
 
 	for _, key := range keys {
-		name := sanitizeLabelName(key)
-		if n := seen[name]; n > 0 {
-			seen[name] = n + 1
-			name = fmt.Sprintf("%s_conflict%d", name, n+1)
-		} else {
-			seen[name] = 1
+		base := sanitizeLabelName(key)
+		name := base
+		for n := 2; ; n++ {
+			if _, taken := used[name]; !taken {
+				break
+			}
+			name = fmt.Sprintf("%s_conflict%d", base, n)
 		}
+		used[name] = struct{}{}
 
 		labels = append(labels, containerLabel{dockerKey: key, promName: name})
 	}
